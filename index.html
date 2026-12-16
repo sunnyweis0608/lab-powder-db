@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>實驗室材料粉末資料庫</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7f9;
+      --card: #ffffff;
+      --primary: #2c3e50;
+      --accent: #0e7490;
+      --accent-hover: #155e75;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --low-bg: #fef9c3;
+      --low-text: #854d0e;
+      --out-bg: #fee2e2;
+      --out-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 40px;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-export {
+      background: #10b981;
+      color: #fff;
+    }
+    .btn-refresh {
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      width: 100%;
+      padding: 11px;
+      font-size: 0.95rem;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .container {
+      max-width: 960px;
+      width: 100%;
+      margin: 14px auto;
+      padding: 0 12px;
+      overflow-x: hidden;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      max-width: 100%;
+    }
+    .api-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      background: #fff;
+    }
+    .api-row input { flex: 1 1 260px; }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      background: #e2e8f0;
+      color: #334155;
+      padding: 10px 6px;
+      font-size: 0.85rem;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .b-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .b-low { background: var(--low-bg); color: var(--low-text); }
+    .b-out { background: var(--out-bg); color: var(--out-text); }
+    .meta {
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .wt-big {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 8px 0;
+    }
+    .doc-links {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .doc-links a, .sds-btn {
+      display: inline-block;
+      text-align: center;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #ecfeff;
+      color: var(--accent);
+      border: 1px solid #a5f3fc;
+      white-space: nowrap;
+    }
+    .doc-links a { flex: 1; }
+    .form-group { margin-bottom: 10px; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .status-msg {
+      margin-top: 8px;
+      font-size: 0.86rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .hidden { display: none; }
+    .table-wrap {
+      width: 100%;
+      max-height: 460px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .master-wrap {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      min-width: 820px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 8px 8px;
+      text-align: left;
+      vertical-align: top;
+      max-width: 240px;
+      overflow-wrap: normal;
+      word-break: normal;
+    }
+    td:last-child {
+      min-width: 220px;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .table-wrap th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <h1>實驗室材料粉末資料庫</h1>
+      <div class="header-actions">
+        <button class="btn-refresh" onclick="loadData()">重新同步</button>
+        <button class="btn-export" onclick="exportExcel()">匯出 Excel</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="panel">
+      <label for="apiUrl">Google Apps Script 網址（已內建，亦可自行修改儲存）</label>
+      <div class="api-row">
+        <input id="apiUrl" type="url" value="https://script.google.com/macros/s/AKfycbyXbb76h69URmr1Zn9KqLjaqL8UkLZETBhXI5uim0BESITyE9gE9HCA2OGIkJ1L59bzyA/exec" />
+        <button class="btn-refresh" style="background:#334155;" onclick="saveApiAndLoad()">儲存並載入</button>
+      </div>
+      <div id="syncStatus" class="status-msg">準備同步雲端資料...</div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('inventory', this)">批次庫存</button>
+      <button class="tab-btn" onclick="switchTab('usage', this)">登記領用</button>
+      <button class="tab-btn" onclick="switchTab('addBatch', this)">新增批次</button>
+      <button class="tab-btn" onclick="switchTab('cabinets', this)">櫃位與主檔</button>
+    </div>
+
+    <!-- Tab 1: Inventory -->
+    <div id="tab-inventory">
+      <div class="panel">
+        <input id="searchInput" type="text" placeholder="搜尋材料名稱、批號、CAS No. 或櫃位..." oninput="renderInventory()" />
+      </div>
+      <div id="inventoryList" class="grid"></div>
+    </div>
+
+    <!-- Tab 2: Usage -->
+    <div id="tab-usage" class="panel hidden">
+      <h2 style="margin-top:0;font-size:1rem;">登記粉末領用（自動扣減庫存）</h2>
+      <form onsubmit="submitUsage(event)">
+        <div class="form-group">
+          <label for="usageStockId">選擇庫存批號</label>
+          <select id="usageStockId" required></select>
+        </div>
+        <div class="form-group">
+          <label for="usageWt">領用重量 (g)</label>
+          <input id="usageWt" type="number" step="0.1" min="0.1" required />
+        </div>
+        <div class="form-group">
+          <label for="usageUser">領用人</label>
+          <input id="usageUser" type="text" required placeholder="例如：沈佳蓶" />
+        </div>
+        <div class="form-group">
+          <label for="usageNotes">用途 / 備註</label>
+          <input id="usageNotes" type="text" placeholder="例如：配製漿料、造粒測試" />
+        </div>
+        <button class="btn-primary" type="submit">送出領用紀錄</button>
+      </form>
+      <div id="usageMsg" class="status-msg"></div>
+    </div>
+
+    <!-- Tab 3: Add Batch -->
+    <div id="tab-addBatch" class="panel hidden">
+      <h2 style="margin-top:0;font-size:1rem;">新增入庫批次與 COA</h2>
+      <form onsubmit="submitBatch(event)">
+        <div class="form-group">
+          <label for="batchStockId">庫存編號 (Stock_ID)</label>
+          <input id="batchStockId" type="text" required placeholder="例如：STK-2026-05" />
+        </div>
+        <div class="form-group">
+          <label for="batchMatId">對應材料編號</label>
+          <select id="batchMatId" required></select>
+        </div>
+        <div class="form-group">
+          <label for="batchLotNo">原廠批號 (Lot No.)</label>
+          <input id="batchLotNo" type="text" required placeholder="例如：LOT-202612" />
+        </div>
+        <div class="form-group">
+          <label for="batchOpenDate">購入 / 開封日期</label>
+          <input id="batchOpenDate" type="date" required />
+        </div>
+        <div class="form-group">
+          <label for="batchInitialWt">原始總重 (g)</label>
+          <input id="batchInitialWt" type="number" step="0.1" min="0.1" required />
+        </div>
+        <div class="form-group">
+          <label for="batchMinAlert">低庫存警戒線 (g)</label>
+          <input id="batchMinAlert" type="number" step="1" value="100" />
+        </div>
+        <div class="form-group">
+          <label for="batchCoaD50">COA 實測粒徑 D50 (μm)</label>
+          <input id="batchCoaD50" type="text" placeholder="選填" />
+        </div>
+        <div class="form-group">
+          <label for="batchCoaPurity">COA 實測純度 (%)</label>
+          <input id="batchCoaPurity" type="text" placeholder="選填" />
+        </div>
+        <div class="form-group">
+          <label for="batchCoaUrl">COA Google Drive 連結</label>
+          <input id="batchCoaUrl" type="url" placeholder="https://drive.google.com/..." />
+        </div>
+        <div class="form-group">
+          <label for="batchNotes">批次備註</label>
+          <input id="batchNotes" type="text" placeholder="選填" />
+        </div>
+        <button class="btn-primary" type="submit">新增批次到資料庫</button>
+      </form>
+      <div id="batchMsg" class="status-msg"></div>
+    </div>
+
+    <!-- Tab 4: Cabinets & Master -->
+    <div id="tab-cabinets" class="panel hidden">
+      <h2 style="margin-top:0;font-size:1rem;">存放櫃位與安全規範</h2>
+      <div class="table-wrap" style="margin-bottom:18px;">
+        <table id="cabinetTable"></table>
+      </div>
+      <h2 style="font-size:1rem;">材料主檔與 SDS</h2>
+      <div class="master-wrap">
+        <table id="masterTable"></table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyXbb76h69URmr1Zn9KqLjaqL8UkLZETBhXI5uim0BESITyE9gE9HCA2OGIkJ1L59bzyA/exec";
+    const STORAGE_KEY = "lab_powder_gas_url_v1";
+    let dbData = {};
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const saved = localStorage.getItem(STORAGE_KEY) || DEFAULT_GAS_URL;
+      document.getElementById("apiUrl").value = saved;
+      document.getElementById("batchOpenDate").valueAsDate = new Date();
+      if (saved) loadData();
+    });
+
+    function saveApiAndLoad() {
+      const url = document.getElementById("apiUrl").value.trim();
+      if (!url) {
+        alert("請先貼上 Google Apps Script 網址");
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY, url);
+      loadData();
+    }
+
+    async function loadData() {
+      const url = document.getElementById("apiUrl").value.trim();
+      const statusEl = document.getElementById("syncStatus");
+      if (!url) {
+        statusEl.textContent = "請先輸入 Google Apps Script 網址";
+        return;
+      }
+      statusEl.textContent = "正在同步雲端資料...";
+      try {
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json.status !== "ok") throw new Error(json.message || "讀取失敗");
+        dbData = json.data || {};
+        renderAll();
+        statusEl.textContent = "已同步（" + new Date().toLocaleTimeString("zh-TW") + "）";
+      } catch (err) {
+        statusEl.textContent = "同步失敗：" + err.message;
+      }
+    }
+
+    function rowsToObjects(sheetRows) {
+      if (!sheetRows || sheetRows.length < 2) return [];
+      const headers = sheetRows[0].map(h => h.replace(/\n/g, " ").trim());
+      return sheetRows.slice(1)
+        .filter(r => r.some(cell => String(cell).trim() !== ""))
+        .map(r => {
+          const obj = {};
+          headers.forEach((h, i) => { obj[h] = r[i] ?? ""; });
+          return obj;
+        });
+    }
+
+    function renderAll() {
+      renderInventory();
+      populateSelects();
+      renderTables();
+    }
+
+    function renderInventory() {
+      const q = (document.getElementById("searchInput").value || "").toLowerCase().trim();
+      const batches = rowsToObjects(dbData["Batch_Inventory"]);
+      const masters = rowsToObjects(dbData["Powder_Master"]);
+      const masterMap = {};
+      masters.forEach(m => { masterMap[m["材料編號 (Material_ID)"]] = m; });
+
+      const listEl = document.getElementById("inventoryList");
+      const filtered = batches.filter(b => {
+        const mat = masterMap[b["材料編號 (Material_ID)"]] || {};
+        const text = [
+          b["庫存編號 (Stock_ID)"],
+          b["材料編號 (Material_ID)"],
+          b["材料名稱 (自動帶出)"],
+          b["原廠批號 (Lot_No)"],
+          mat["CAS No."],
+          mat["預設存放櫃位 (Cabinet_ID)"],
+          b["批次備註 (Batch_Notes)"]
+        ].join(" ").toLowerCase();
+        return !q || text.includes(q);
+      });
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="panel">查無符合的粉末批次資料。</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(b => {
+        const matId = b["材料編號 (Material_ID)"];
+        const mat = masterMap[matId] || {};
+        const status = b["庫存狀態 (Status)"] || "正常";
+        let badgeClass = "b-ok";
+        if (status.includes("偏低")) badgeClass = "b-low";
+        if (status.includes("已用完")) badgeClass = "b-out";
+
+        const coaUrl = (b["COA 檔案連結 (Google Drive URL)"] || "").trim();
+        const sdsUrl = (mat["SDS 檔案連結 (Google Drive URL)"] || "").trim();
+
+        return `
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <strong>${b["材料名稱 (自動帶出)"] || mat["中文名稱 (Name_ZH)"] || matId}</strong>
+                <div class="meta">${b["庫存編號 (Stock_ID)"]}｜批號：${b["原廠批號 (Lot_No)"]}</div>
+              </div>
+              <span class="badge ${badgeClass}">${status}</span>
+            </div>
+            <div class="wt-big">剩餘：${b["目前剩餘 (g) (Current_Wt)"] || "-"} g <span style="font-size:0.8rem;font-weight:400;color:#6b7280;">/ 原始 ${b["原始總重 (g) (Initial_Wt)"] || "-"} g</span></div>
+            <div class="meta">
+              櫃位：${mat["預設存放櫃位 (Cabinet_ID)"] || "-"}｜CAS：${mat["CAS No."] || "-"}<br>
+              COA 實測 D50：${b["COA 實測粒徑 (COA_D50 μm)"] || "-"} μm｜純度：${b["COA 實測純度 (COA_Purity %)"] || "-"} %<br>
+              備註：${b["批次備註 (Batch_Notes)"] || "無"}
+            </div>
+            <div class="doc-links">
+              ${coaUrl ? `<a href="${coaUrl}" target="_blank" rel="noopener">查看 COA</a>` : `<a href="#" onclick="alert('此批次尚未填寫 COA 連結');return false;">無 COA</a>`}
+              ${sdsUrl ? `<a href="${sdsUrl}" target="_blank" rel="noopener">查看 SDS</a>` : `<a href="#" onclick="alert('此材料尚未填寫 SDS 連結');return false;">無 SDS</a>`}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function populateSelects() {
+      const batches = rowsToObjects(dbData["Batch_Inventory"]);
+      const masters = rowsToObjects(dbData["Powder_Master"]);
+
+      const stockSel = document.getElementById("usageStockId");
+      stockSel.innerHTML = batches.map(b =>
+        `<option value="${b["庫存編號 (Stock_ID)"]}">${b["庫存編號 (Stock_ID)"]} - ${b["材料名稱 (自動帶出)"]} (${b["原廠批號 (Lot_No)"]}) [剩 ${b["目前剩餘 (g) (Current_Wt)"]}g]</option>`
+      ).join("");
+
+      const matSel = document.getElementById("batchMatId");
+      matSel.innerHTML = masters.map(m =>
+        `<option value="${m["材料編號 (Material_ID)"]}">${m["材料編號 (Material_ID)"]} - ${m["中文名稱 (Name_ZH)"]} (${m["廠牌與型號 (Brand & Model)"]})</option>`
+      ).join("");
+    }
+
+    function renderTables() {
+      const cabs = dbData["Safety_Cabinet_Map"] || [];
+      document.getElementById("cabinetTable").innerHTML = cabs.length ? buildHtmlTable(cabs, false) : "<tr><td>無資料</td></tr>";
+
+      const masters = dbData["Powder_Master"] || [];
+      document.getElementById("masterTable").innerHTML = masters.length ? buildHtmlTable(masters, true) : "<tr><td>無資料</td></tr>";
+    }
+
+    function buildHtmlTable(rows, convertSdsLink) {
+      const headers = rows[0].map(c => String(c).replace(/\n/g, " ").trim());
+      const headHtml = `<tr>${headers.map(h => `<th>${h}</th>`).join("")}</tr>`;
+      const bodyHtml = rows.slice(1).map(r => {
+        const tds = r.map((c, idx) => {
+          const val = String(c ?? "").trim();
+          const hName = headers[idx] || "";
+          if (convertSdsLink && hName.includes("SDS") && val.startsWith("http")) {
+            return `<td><a class="sds-btn" href="${val}" target="_blank" rel="noopener">查看 SDS</a></td>`;
+          }
+          return `<td>${val}</td>`;
+        }).join("");
+        return `<tr>${tds}</tr>`;
+      }).join("");
+      return `<thead>${headHtml}</thead><tbody>${bodyHtml}</tbody>`;
+    }
+
+    async function submitUsage(e) {
+      e.preventDefault();
+      const url = document.getElementById("apiUrl").value.trim();
+      const msgEl = document.getElementById("usageMsg");
+      msgEl.textContent = "正在寫入領用紀錄並更新庫存...";
+
+      const payload = {
+        action: "addUsage",
+        stockId: document.getElementById("usageStockId").value,
+        usedWt: document.getElementById("usageWt").value,
+        user: document.getElementById("usageUser").value.trim(),
+        notes: document.getElementById("usageNotes").value.trim()
+      };
+
+      try {
+        await fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        document.getElementById("usageWt").value = "";
+        document.getElementById("usageNotes").value = "";
+        msgEl.textContent = "已送出！約 2 秒後自動重新同步最新庫存...";
+        setTimeout(loadData, 2000);
+      } catch (err) {
+        msgEl.textContent = "送出失敗：" + err.message;
+      }
+    }
+
+    async function submitBatch(e) {
+      e.preventDefault();
+      const url = document.getElementById("apiUrl").value.trim();
+      const msgEl = document.getElementById("batchMsg");
+      msgEl.textContent = "正在新增批次...";
+
+      const payload = {
+        action: "addBatch",
+        stockId: document.getElementById("batchStockId").value.trim(),
+        materialId: document.getElementById("batchMatId").value,
+        lotNo: document.getElementById("batchLotNo").value.trim(),
+        openDate: document.getElementById("batchOpenDate").value,
+        initialWt: document.getElementById("batchInitialWt").value,
+        minAlert: document.getElementById("batchMinAlert").value,
+        coaD50: document.getElementById("batchCoaD50").value.trim(),
+        coaPurity: document.getElementById("batchCoaPurity").value.trim(),
+        coaUrl: document.getElementById("batchCoaUrl").value.trim(),
+        notes: document.getElementById("batchNotes").value.trim()
+      };
+
+      try {
+        await fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        e.target.reset();
+        document.getElementById("batchOpenDate").valueAsDate = new Date();
+        msgEl.textContent = "已送出！約 2 秒後自動重新同步...";
+        setTimeout(loadData, 2000);
+      } catch (err) {
+        msgEl.textContent = "送出失敗：" + err.message;
+      }
+    }
+
+    function exportExcel() {
+      const sheetNames = Object.keys(dbData);
+      if (!sheetNames.length) {
+        alert("目前沒有可匯出的資料，請先同步資料庫。");
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      sheetNames.forEach(name => {
+        const ws = XLSX.utils.aoa_to_sheet(dbData[name]);
+        XLSX.utils.book_append_sheet(wb, ws, name);
+      });
+      const dateStr = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `Lab_Powder_Database_${dateStr}.xlsx`);
+    }
+
+    function switchTab(tabName, btnEl) {
+      ["inventory", "usage", "addBatch", "cabinets"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== tabName);
+      });
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btnEl.classList.add("active");
+    }
+  </script>
+</body>
+</html>
