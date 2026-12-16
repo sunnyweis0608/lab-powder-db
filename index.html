@@ -117,7 +117,7 @@
     .api-row input { flex: 1 1 260px; }
     .tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
       margin-bottom: 12px;
     }
@@ -247,7 +247,8 @@
       top: 0;
       z-index: 5;
     }
-/* === 電腦版大螢幕專屬優化 (完全不影響手機版) === */
+
+    /* === 電腦版大螢幕專屬優化 (完全不影響手機版) === */
     @media (min-width: 1024px) {
       .container {
         max-width: 98vw;
@@ -255,25 +256,36 @@
       .master-wrap {
         overflow-x: visible;
       }
-      table {
+      #masterTable {
         min-width: 0;
         width: 100%;
-        table-layout: auto;
+        table-layout: fixed;
         font-size: 0.78rem;
       }
-      th, td {
+      #masterTable th, #masterTable td {
         max-width: none;
-        padding: 6px 5px;
+        padding: 7px 6px;
         white-space: normal;
         word-break: break-word;
       }
-      /* 縮短「查看 SDS」按鈕在電腦版的留白，避免佔用太多寬度 */
+      /* 精準分配 13 個欄位的寬度比例 */
+      #masterTable th:nth-child(1), #masterTable td:nth-child(1) { width: 6%; }  /* 材料編號 */
+      #masterTable th:nth-child(2), #masterTable td:nth-child(2) { width: 10%; } /* 中文名稱 */
+      #masterTable th:nth-child(3), #masterTable td:nth-child(3) { width: 12%; } /* 英文名稱/化學式 */
+      #masterTable th:nth-child(4), #masterTable td:nth-child(4) { width: 9%; }  /* 廠牌與型號 */
+      #masterTable th:nth-child(5), #masterTable td:nth-child(5) { width: 7%; }  /* CAS No. */
+      #masterTable th:nth-child(6), #masterTable td:nth-child(6) { width: 5%; }  /* 粒徑 D50 */
+      #masterTable th:nth-child(7), #masterTable td:nth-child(7) { width: 5%; }  /* 純度 */
+      #masterTable th:nth-child(8), #masterTable td:nth-child(8) { width: 5%; }  /* 理論密度 */
+      #masterTable th:nth-child(9), #masterTable td:nth-child(9) { width: 6%; }  /* 預設櫃位 */
+      #masterTable th:nth-child(10), #masterTable td:nth-child(10) { width: 9%; } /* 保存條件 */
+      #masterTable th:nth-child(11), #masterTable td:nth-child(11) { width: 6%; } /* SDS 連結 */
+      #masterTable th:nth-child(12), #masterTable td:nth-child(12) { width: 12%; } /* 安全與防護措施 */
+      #masterTable th:nth-child(13), #masterTable td:nth-child(13) { width: 8%; min-width: 0; } /* 備註或其他 */
+
       .sds-btn {
         padding: 4px 6px;
-        font-size: 0.75rem;
-      }
-      td:last-child {
-        min-width: 160px;
+        font-size: 0.74rem;
       }
     }
   </style>
@@ -302,7 +314,6 @@
     <div class="tabs">
       <button class="tab-btn active" onclick="switchTab('inventory', this)">批次庫存</button>
       <button class="tab-btn" onclick="switchTab('usage', this)">登記領用</button>
-      <button class="tab-btn" onclick="switchTab('addBatch', this)">新增批次</button>
       <button class="tab-btn" onclick="switchTab('cabinets', this)">櫃位與主檔</button>
     </div>
 
@@ -339,56 +350,7 @@
       <div id="usageMsg" class="status-msg"></div>
     </div>
 
-    <!-- Tab 3: Add Batch -->
-    <div id="tab-addBatch" class="panel hidden">
-      <h2 style="margin-top:0;font-size:1rem;">新增入庫批次與 COA</h2>
-      <form onsubmit="submitBatch(event)">
-        <div class="form-group">
-          <label for="batchStockId">庫存編號 (Stock_ID)</label>
-          <input id="batchStockId" type="text" required placeholder="例如：STK-2026-05" />
-        </div>
-        <div class="form-group">
-          <label for="batchMatId">對應材料編號</label>
-          <select id="batchMatId" required></select>
-        </div>
-        <div class="form-group">
-          <label for="batchLotNo">原廠批號 (Lot No.)</label>
-          <input id="batchLotNo" type="text" required placeholder="例如：LOT-202612" />
-        </div>
-        <div class="form-group">
-          <label for="batchOpenDate">購入 / 開封日期</label>
-          <input id="batchOpenDate" type="date" required />
-        </div>
-        <div class="form-group">
-          <label for="batchInitialWt">原始總重 (g)</label>
-          <input id="batchInitialWt" type="number" step="0.1" min="0.1" required />
-        </div>
-        <div class="form-group">
-          <label for="batchMinAlert">低庫存警戒線 (g)</label>
-          <input id="batchMinAlert" type="number" step="1" value="100" />
-        </div>
-        <div class="form-group">
-          <label for="batchCoaD50">COA 實測粒徑 D50 (μm)</label>
-          <input id="batchCoaD50" type="text" placeholder="選填" />
-        </div>
-        <div class="form-group">
-          <label for="batchCoaPurity">COA 實測純度 (%)</label>
-          <input id="batchCoaPurity" type="text" placeholder="選填" />
-        </div>
-        <div class="form-group">
-          <label for="batchCoaUrl">COA Google Drive 連結</label>
-          <input id="batchCoaUrl" type="url" placeholder="https://drive.google.com/..." />
-        </div>
-        <div class="form-group">
-          <label for="batchNotes">批次備註</label>
-          <input id="batchNotes" type="text" placeholder="選填" />
-        </div>
-        <button class="btn-primary" type="submit">新增批次到資料庫</button>
-      </form>
-      <div id="batchMsg" class="status-msg"></div>
-    </div>
-
-    <!-- Tab 4: Cabinets & Master -->
+    <!-- Tab 3: Cabinets & Master -->
     <div id="tab-cabinets" class="panel hidden">
       <h2 style="margin-top:0;font-size:1rem;">存放櫃位與安全規範</h2>
       <div class="table-wrap" style="margin-bottom:18px;">
@@ -409,7 +371,6 @@
     window.addEventListener("DOMContentLoaded", () => {
       const saved = localStorage.getItem(STORAGE_KEY) || DEFAULT_GAS_URL;
       document.getElementById("apiUrl").value = saved;
-      document.getElementById("batchOpenDate").valueAsDate = new Date();
       if (saved) loadData();
     });
 
@@ -525,16 +486,10 @@
 
     function populateSelects() {
       const batches = rowsToObjects(dbData["Batch_Inventory"]);
-      const masters = rowsToObjects(dbData["Powder_Master"]);
 
       const stockSel = document.getElementById("usageStockId");
       stockSel.innerHTML = batches.map(b =>
         `<option value="${b["庫存編號 (Stock_ID)"]}">${b["庫存編號 (Stock_ID)"]} - ${b["材料名稱 (自動帶出)"]} (${b["原廠批號 (Lot_No)"]}) [剩 ${b["目前剩餘 (g) (Current_Wt)"]}g]</option>`
-      ).join("");
-
-      const matSel = document.getElementById("batchMatId");
-      matSel.innerHTML = masters.map(m =>
-        `<option value="${m["材料編號 (Material_ID)"]}">${m["材料編號 (Material_ID)"]} - ${m["中文名稱 (Name_ZH)"]} (${m["廠牌與型號 (Brand & Model)"]})</option>`
       ).join("");
     }
 
@@ -593,42 +548,6 @@
       }
     }
 
-    async function submitBatch(e) {
-      e.preventDefault();
-      const url = document.getElementById("apiUrl").value.trim();
-      const msgEl = document.getElementById("batchMsg");
-      msgEl.textContent = "正在新增批次...";
-
-      const payload = {
-        action: "addBatch",
-        stockId: document.getElementById("batchStockId").value.trim(),
-        materialId: document.getElementById("batchMatId").value,
-        lotNo: document.getElementById("batchLotNo").value.trim(),
-        openDate: document.getElementById("batchOpenDate").value,
-        initialWt: document.getElementById("batchInitialWt").value,
-        minAlert: document.getElementById("batchMinAlert").value,
-        coaD50: document.getElementById("batchCoaD50").value.trim(),
-        coaPurity: document.getElementById("batchCoaPurity").value.trim(),
-        coaUrl: document.getElementById("batchCoaUrl").value.trim(),
-        notes: document.getElementById("batchNotes").value.trim()
-      };
-
-      try {
-        await fetch(url, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload)
-        });
-        e.target.reset();
-        document.getElementById("batchOpenDate").valueAsDate = new Date();
-        msgEl.textContent = "已送出！約 2 秒後自動重新同步...";
-        setTimeout(loadData, 2000);
-      } catch (err) {
-        msgEl.textContent = "送出失敗：" + err.message;
-      }
-    }
-
     function exportExcel() {
       const sheetNames = Object.keys(dbData);
       if (!sheetNames.length) {
@@ -645,7 +564,7 @@
     }
 
     function switchTab(tabName, btnEl) {
-      ["inventory", "usage", "addBatch", "cabinets"].forEach(t => {
+      ["inventory", "usage", "cabinets"].forEach(t => {
         document.getElementById("tab-" + t).classList.toggle("hidden", t !== tabName);
       });
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
