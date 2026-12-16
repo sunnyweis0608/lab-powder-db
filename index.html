@@ -247,6 +247,35 @@
       top: 0;
       z-index: 5;
     }
+/* === 電腦版大螢幕專屬優化 (完全不影響手機版) === */
+    @media (min-width: 1024px) {
+      .container {
+        max-width: 98vw;
+      }
+      .master-wrap {
+        overflow-x: visible;
+      }
+      table {
+        min-width: 0;
+        width: 100%;
+        table-layout: auto;
+        font-size: 0.78rem;
+      }
+      th, td {
+        max-width: none;
+        padding: 6px 5px;
+        white-space: normal;
+        word-break: break-word;
+      }
+      /* 縮短「查看 SDS」按鈕在電腦版的留白，避免佔用太多寬度 */
+      .sds-btn {
+        padding: 4px 6px;
+        font-size: 0.75rem;
+      }
+      td:last-child {
+        min-width: 160px;
+      }
+    }
   </style>
 </head>
 <body>
