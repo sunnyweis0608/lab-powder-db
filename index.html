@@ -522,12 +522,28 @@
       e.preventDefault();
       const url = document.getElementById("apiUrl").value.trim();
       const msgEl = document.getElementById("usageMsg");
+      const stockId = document.getElementById("usageStockId").value;
+      const usedWtRaw = document.getElementById("usageWt").value;
+      const usedWt = parseFloat(usedWtRaw);
+
+      const batches = rowsToObjects(dbData["Batch_Inventory"]);
+      const targetBatch = batches.find(b => String(b["庫存編號 (Stock_ID)"]).trim() === String(stockId).trim());
+      if (targetBatch) {
+        const currentWt = parseFloat(targetBatch["目前剩餘 (g) (Current_Wt)"]);
+        if (!Number.isNaN(currentWt) && !Number.isNaN(usedWt) && usedWt > currentWt) {
+          const alertText = `Exceeded remaining stock（領用重量 ${usedWt} g 超過目前剩餘 ${currentWt} g），已取消送出！`;
+          alert(alertText);
+          msgEl.textContent = alertText;
+          return;
+        }
+      }
+
       msgEl.textContent = "正在寫入領用紀錄並更新庫存...";
 
       const payload = {
         action: "addUsage",
-        stockId: document.getElementById("usageStockId").value,
-        usedWt: document.getElementById("usageWt").value,
+        stockId: stockId,
+        usedWt: usedWtRaw,
         user: document.getElementById("usageUser").value.trim(),
         notes: document.getElementById("usageNotes").value.trim()
       };
