@@ -330,6 +330,8 @@
       <h2 style="margin-top:0;font-size:1rem;">登記粉末領用（自動扣減庫存）</h2>
       <form onsubmit="submitUsage(event)">
         <div class="form-group">
+          <label for="usageSearch">快速搜尋材料（篩選下方選單）</label>
+          <input id="usageSearch" type="text" placeholder="輸入材料名稱、批號或 STK 編號..." oninput="populateSelects()" style="margin-bottom:8px;" />
           <label for="usageStockId">選擇庫存批號</label>
           <select id="usageStockId" required></select>
         </div>
@@ -478,19 +480,64 @@
             <div class="doc-links">
               ${coaUrl ? `<a href="${coaUrl}" target="_blank" rel="noopener">查看 COA</a>` : `<a href="#" onclick="alert('此批次尚未填寫 COA 連結');return false;">無 COA</a>`}
               ${sdsUrl ? `<a href="${sdsUrl}" target="_blank" rel="noopener">查看 SDS</a>` : `<a href="#" onclick="alert('此材料尚未填寫 SDS 連結');return false;">無 SDS</a>`}
+              <a href="#" style="background:#0e7490;color:#fff;border-color:#0e7490;" onclick="goToUsage('${b["庫存編號 (Stock_ID)"]}');return false;">領用此批</a>
             </div>
           </div>
         `;
       }).join("");
     }
 
-    function populateSelects() {
+    function populateSelects(preselectId) {
       const batches = rowsToObjects(dbData["Batch_Inventory"]);
+      const q = ((document.getElementById("usageSearch") || {}).value || "").toLowerCase().trim();
+
+      // 依材料名稱排序，讓相同材料排在一起更好找
+      batches.sort((a, b) => {
+        const nameA = String(a["材料名稱 (自動帶出)"] || "");
+        const nameB = String(b["材料名稱 (自動帶出)"] || "");
+        return nameA.localeCompare(nameB, "zh-Hant");
+      });
+
+      const filtered = q
+        ? batches.filter(b => {
+            const text = [
+              b["庫存編號 (Stock_ID)"],
+              b["材料名稱 (自動帶出)"],
+              b["原廠批號 (Lot_No)"],
+              b["材料編號 (Material_ID)"]
+            ].join(" ").toLowerCase();
+            return text.includes(q);
+          })
+        : batches;
 
       const stockSel = document.getElementById("usageStockId");
-      stockSel.innerHTML = batches.map(b =>
-        `<option value="${b["庫存編號 (Stock_ID)"]}">${b["庫存編號 (Stock_ID)"]} - ${b["材料名稱 (自動帶出)"]} (${b["原廠批號 (Lot_No)"]}) [剩 ${b["目前剩餘 (g) (Current_Wt)"]}g]</option>`
-      ).join("");
+      if (!filtered.length) {
+        stockSel.innerHTML = `<option value="">查無符合條件的批號</option>`;
+        return;
+      }
+
+      stockSel.innerHTML = filtered.map(b => {
+        const stockId = b["庫存編號 (Stock_ID)"] || "";
+        const name = b["材料名稱 (自動帶出)"] || "";
+        const lot = b["原廠批號 (Lot_No)"] || "";
+        const currentWt = b["目前剩餘 (g) (Current_Wt)"] ?? "";
+        return `<option value="${stockId}">${name} (${lot}) [剩 ${currentWt}g] — ${stockId}</option>`;
+      }).join("");
+
+      if (preselectId) {
+        stockSel.value = preselectId;
+      }
+    }
+
+    function goToUsage(stockId) {
+      const searchEl = document.getElementById("usageSearch");
+      if (searchEl) searchEl.value = "";
+      populateSelects(stockId);
+      const usageTabBtn = document.querySelectorAll(".tab-btn")[1];
+      switchTab("usage", usageTabBtn);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      const wtInput = document.getElementById("usageWt");
+      if (wtInput) setTimeout(() => wtInput.focus(), 150);
     }
 
     function renderTables() {
